@@ -52,6 +52,7 @@ services:
       - retention.ms=604800000
 
   producer:
+    image: realtime-traffic-producer:local
     build:
       context: .
       target: producer
@@ -63,6 +64,7 @@ services:
     restart: on-failure
 
   pipeline:
+    image: realtime-traffic-pipeline:local
     build:
       context: .
       target: pipeline
@@ -78,6 +80,7 @@ services:
     restart: on-failure
 
   dashboard:
+    image: realtime-traffic-dashboard:local
     build:
       context: .
       target: dashboard

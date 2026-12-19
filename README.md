@@ -51,7 +51,7 @@ Gold keeps additive counts and sums so BI can recompute weighted speed, occupanc
 
 When a late event passes Silver validation, Gold recomputes the affected minute from the committed Silver data and replaces the fact. Repeating the same batch cannot inflate totals.
 
-`fact_quality_minute` counts records by UTC broker arrival minute, quality status, and reason. It tracks ingestion separately from the traffic fact’s event-time buckets. Each ledger row contributes to exactly one quality reason. Gold writes its two facts in separate Delta transactions. If the second write fails, Spark retries the batch and both merges replace existing totals by key.
+`fact_quality_minute` counts records by UTC broker arrival minute, quality status, and reason. It tracks ingestion separately from the traffic fact’s event-time buckets. Each ledger row contributes to exactly one quality reason. Traffic and quality each have a checkpoint and commit their facts independently. A new quality stream can backfill the ledger even when the traffic stream has already processed it.
 
 ## Open the dashboard
 
@@ -60,3 +60,26 @@ docker compose up -d --build
 ```
 
 Open [Bengaluru traffic](http://127.0.0.1:8501). Choose a time window and corridor, inspect traffic and data quality, or download the filtered corridor summary. Streamlit reads the Gold Delta tables with delta-rs through a read-only volume. It aggregates speed from its additive numerator and sums vehicle counts before dividing.
+
+## Run the end-to-end smoke check
+
+```sh
+./scripts/smoke.sh
+```
+
+The check uses an isolated Compose project and temporary volumes. It publishes known Kafka records, inspects Bronze, Silver and Gold, restarts Spark with its checkpoints, then sends a duplicate and a late update for an existing minute. It asserts exact counts, rejection reasons, dimension keys, weighted speed, and the resulting congestion flag. Set `SMOKE_KAFKA_PORT` if port 29093 is in use.
+
+## Operate locally
+
+| Goal | Command |
+| --- | --- |
+| Inspect service state | `docker compose ps -a` |
+| Follow the pipeline and simulator | `docker compose logs -f pipeline producer` |
+| Pause the simulator | `docker compose stop producer` |
+| Resume with existing offsets and tables | `docker compose up -d` |
+| Stop and keep data | `docker compose down` |
+| Delete the project's Kafka data, Delta tables, and checkpoints | `docker compose down -v` |
+
+Allocate at least 4 GB to Docker Desktop. The first build downloads Spark and its connectors. Override `DASHBOARD_PORT` or `KAFKA_PORT` if the default loopback ports are in use. The pipeline runs one Spark driver with four checkpointed queries. Logs report the stage, batch, row count, and duration. Kafka keeps seven days of topic data and Bronze fails on expired unread offsets. Preserve broker data, the lake, and checkpoints together when restarting. For a full replay, keep Kafka and build into a fresh lake with fresh checkpoints.
+
+The local topology uses a single broker, one Spark driver, and a local volume. Silver keeps an exact event-ID ledger for replay protection. Its lookup and Gold's affected-minute recomputations cost more as history grows. For a production deployment, size Kafka and Spark separately, use supported shared storage and durable checkpoints, plan compaction and retention, and monitor consumer lag and data quality.

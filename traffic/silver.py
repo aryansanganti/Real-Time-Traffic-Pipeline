@@ -71,7 +71,7 @@ def validated(bronze):
         .when(missing_or_false(F.col("occupancy_pct").between(0, 100)), "invalid_occupancy")
         .when(missing_or_false(F.col("weather").isin(*WEATHER)), "invalid_weather")
     )
-    return events.drop("missing_payload", "_corrupt_record").withColumn("quality_reason", reason)
+    return events.withColumn("quality_reason", reason).drop("missing_payload", "_corrupt_record")
 
 
 def write_silver(batch, _batch_id: int) -> None:
@@ -113,6 +113,10 @@ def start_silver(spark):
     raw = spark.read.format("delta").load(BRONZE)
     schema = validated(raw).withColumn("quality_status", F.lit("").cast("string")).schema
     ensure_table(spark, SILVER, schema, append_only=True)
+    if "bronze_written_at" not in spark.read.format("delta").load(SILVER).columns:
+        # Upgrade ledgers from before Gold began tracking data quality.
+        path = SILVER.replace("`", "``")
+        spark.sql(f"ALTER TABLE delta.`{path}` ADD COLUMNS (bronze_written_at TIMESTAMP)")
     return (
         spark.readStream.format("delta").option("maxFilesPerTrigger", "24").load(BRONZE)
         .writeStream.queryName("silver")

@@ -110,6 +110,9 @@ def write_gold(batch, _batch_id):
         segments = spark.read.format("delta").load(DIM_SEGMENT)
         merge_fact(traffic_fact(events, segments), FACT_TRAFFIC, TRAFFIC_KEY)
 
+
+def write_quality(batch, _batch_id):
+    ledger = batch.sparkSession.read.format("delta").load(SILVER)
     quality = affected_minutes(quality_events(ledger), quality_events(batch), QUALITY_KEY, "arrival_utc")
     if quality is not None:
         merge_fact(quality_fact(quality), FACT_QUALITY, QUALITY_KEY)
@@ -119,12 +122,24 @@ def start_gold(spark):
     segments = dimensions(spark)
     ledger = spark.read.format("delta").load(SILVER)
     ensure_table(spark, FACT_TRAFFIC, traffic_fact(traffic_events(ledger), segments).schema)
-    ensure_table(spark, FACT_QUALITY, quality_fact(quality_events(ledger)).schema)
     return (
         spark.readStream.format("delta").option("maxFilesPerTrigger", "24").load(SILVER)
         .writeStream.queryName("gold")
         .option("checkpointLocation", checkpoint("gold"))
         .trigger(processingTime="10 seconds")
         .foreachBatch(write_gold)
+        .start()
+    )
+
+
+def start_quality(spark):
+    ledger = spark.read.format("delta").load(SILVER)
+    ensure_table(spark, FACT_QUALITY, quality_fact(quality_events(ledger)).schema)
+    return (
+        spark.readStream.format("delta").option("maxFilesPerTrigger", "24").load(SILVER)
+        .writeStream.queryName("gold_quality")
+        .option("checkpointLocation", checkpoint("gold_quality"))
+        .trigger(processingTime="10 seconds")
+        .foreachBatch(write_quality)
         .start()
     )

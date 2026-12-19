@@ -51,5 +51,16 @@ services:
       - --config
       - retention.ms=604800000
 
+  producer:
+    build:
+      context: .
+      target: producer
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: on-failure
+
 volumes:
   kafka-data:

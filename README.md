@@ -14,3 +14,12 @@ docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
 ```
 
 The host listener is `127.0.0.1:19092`. Compose services use `kafka:9092`.
+
+## Generate traffic
+
+```sh
+docker compose run --rm --build producer python -m traffic.producer --batches 2
+docker compose up -d --build producer
+```
+
+The producer sends one observation per road segment every five seconds. It deliberately emits duplicates, malformed records, invalid measurements, and stale events. Set `--bad-rate 0 --duplicate-rate 0` to send only clean data. The road names are illustrative and all measurements are synthetic.

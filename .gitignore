@@ -6,3 +6,5 @@ __pycache__/
 .impeccable/
 warehouse/
 spark-ivy/
+
+lake/

@@ -3,6 +3,11 @@ from delta.tables import DeltaTable
 from traffic.config import LAKE_ROOT
 
 BRONZE = str(LAKE_ROOT / "bronze" / "kafka_events")
+SILVER = str(LAKE_ROOT / "silver" / "event_ledger")
+DIM_SEGMENT = str(LAKE_ROOT / "gold" / "dim_segment")
+DIM_MINUTE = str(LAKE_ROOT / "gold" / "dim_minute_of_day")
+FACT_TRAFFIC = str(LAKE_ROOT / "gold" / "fact_traffic_minute")
+KAFKA_ID = ("topic", "kafka_partition", "kafka_offset")
 
 
 def checkpoint(stage: str) -> str:
@@ -15,6 +20,3 @@ def ensure_table(spark, path: str, schema, *, append_only: bool = False) -> None
         if append_only:
             writer = writer.option("delta.appendOnly", "true")
         writer.save(path)
-
-SILVER = str(LAKE_ROOT / "silver" / "event_ledger")
-KAFKA_ID = ("topic", "kafka_partition", "kafka_offset")

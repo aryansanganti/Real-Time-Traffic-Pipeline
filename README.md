@@ -38,3 +38,15 @@ Bronze keeps the original Kafka key, value, headers, timestamp, topic, partition
 Silver records one decision per Kafka coordinate. `accepted` rows feed analytics. `rejected` rows are quarantined with the first failed rule. `duplicate` rows record re-published valid event IDs. Join the ledger to Bronze on topic, partition, and offset to inspect the original bytes.
 
 The validator checks the versioned JSON shape, UUID, segment, event time, counts, speed, occupancy, and weather. It permits arrival within 10 minutes of event time and timestamps up to 30 seconds ahead of Kafka broker time. The first valid occurrence processed wins. An insert-only Delta merge makes batch replay idempotent and keeps accepted rows and quarantine decisions in the same transaction.
+
+## Build the Gold traffic star
+
+| Table | Grain and key |
+| --- | --- |
+| `fact_traffic_minute` | One road segment per UTC event minute. Key `(minute_utc, segment_id)`. |
+| `dim_segment` | One road segment and direction. Key `segment_id`. |
+| `dim_minute_of_day` | One minute of the local day. Key `minute_of_day_id`. |
+
+Gold keeps additive counts and sums so BI can recompute weighted speed, occupancy and truck share across arbitrary time ranges. Congestion flags a segment-minute when weighted speed is at or below half the posted limit or average occupancy reaches 75%. The fact includes the service date in Asia/Kolkata. UTC identifies the event bucket.
+
+When a late event passes Silver validation, Gold recomputes the affected minute from the committed Silver data and replaces the fact. Repeating the same batch cannot inflate totals.

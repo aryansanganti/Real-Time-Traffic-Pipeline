@@ -35,7 +35,8 @@ def validated(bronze):
         },
     )
     events = bronze.withColumn("payload", decoded).select(
-        *KAFKA_ID, "kafka_timestamp", "payload.*", F.col("payload").isNull().alias("missing_payload")
+        *KAFKA_ID, "kafka_timestamp", "bronze_written_at", "payload.*",
+        F.col("payload").isNull().alias("missing_payload"),
     )
     events = (
         events.withColumn("event_id", F.lower(F.trim("event_id")))

@@ -5,9 +5,12 @@ from delta.tables import DeltaTable
 from pyspark.sql import functions as F
 
 from traffic.catalog import SEGMENTS
-from traffic.storage import DIM_MINUTE, DIM_SEGMENT, FACT_TRAFFIC, SILVER, checkpoint, ensure_table
+from traffic.storage import (
+    DIM_MINUTE, DIM_SEGMENT, FACT_QUALITY, FACT_TRAFFIC, SILVER, checkpoint, ensure_table,
+)
 
 TRAFFIC_KEY = ("minute_utc", "segment_id")
+QUALITY_KEY = ("minute_utc", "quality_status", "quality_reason")
 TRAFFIC_TIME_ZONE = "Asia/Kolkata"
 
 
@@ -89,6 +92,16 @@ def merge_fact(batch, path, keys):
     )
 
 
+def quality_events(ledger):
+    return ledger.withColumn(
+        "arrival_utc", F.coalesce("kafka_timestamp", "bronze_written_at")
+    ).withColumn("minute_utc", F.date_trunc("minute", "arrival_utc"))
+
+
+def quality_fact(events):
+    return events.groupBy(*QUALITY_KEY).agg(F.count("*").alias("record_count"))
+
+
 def write_gold(batch, _batch_id):
     spark = batch.sparkSession
     ledger = spark.read.format("delta").load(SILVER)
@@ -97,11 +110,16 @@ def write_gold(batch, _batch_id):
         segments = spark.read.format("delta").load(DIM_SEGMENT)
         merge_fact(traffic_fact(events, segments), FACT_TRAFFIC, TRAFFIC_KEY)
 
+    quality = affected_minutes(quality_events(ledger), quality_events(batch), QUALITY_KEY, "arrival_utc")
+    if quality is not None:
+        merge_fact(quality_fact(quality), FACT_QUALITY, QUALITY_KEY)
+
 
 def start_gold(spark):
     segments = dimensions(spark)
     ledger = spark.read.format("delta").load(SILVER)
     ensure_table(spark, FACT_TRAFFIC, traffic_fact(traffic_events(ledger), segments).schema)
+    ensure_table(spark, FACT_QUALITY, quality_fact(quality_events(ledger)).schema)
     return (
         spark.readStream.format("delta").option("maxFilesPerTrigger", "24").load(SILVER)
         .writeStream.queryName("gold")

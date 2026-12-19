@@ -7,6 +7,7 @@ SILVER = str(LAKE_ROOT / "silver" / "event_ledger")
 DIM_SEGMENT = str(LAKE_ROOT / "gold" / "dim_segment")
 DIM_MINUTE = str(LAKE_ROOT / "gold" / "dim_minute_of_day")
 FACT_TRAFFIC = str(LAKE_ROOT / "gold" / "fact_traffic_minute")
+FACT_QUALITY = str(LAKE_ROOT / "gold" / "fact_quality_minute")
 KAFKA_ID = ("topic", "kafka_partition", "kafka_offset")
 
 

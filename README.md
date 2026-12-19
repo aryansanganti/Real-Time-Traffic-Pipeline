@@ -50,3 +50,5 @@ The validator checks the versioned JSON shape, UUID, segment, event time, counts
 Gold keeps additive counts and sums so BI can recompute weighted speed, occupancy and truck share across arbitrary time ranges. Congestion flags a segment-minute when weighted speed is at or below half the posted limit or average occupancy reaches 75%. The fact includes the service date in Asia/Kolkata. UTC identifies the event bucket.
 
 When a late event passes Silver validation, Gold recomputes the affected minute from the committed Silver data and replaces the fact. Repeating the same batch cannot inflate totals.
+
+`fact_quality_minute` counts records by UTC broker arrival minute, quality status, and reason. It tracks ingestion separately from the traffic fact’s event-time buckets. Each ledger row contributes to exactly one quality reason. Gold writes its two facts in separate Delta transactions. If the second write fails, Spark retries the batch and both merges replace existing totals by key.

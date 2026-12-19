@@ -48,7 +48,7 @@ def traffic_panel(traffic):
         (
             ("Vehicles observed", f"{vehicles:,}"),
             ("Weighted speed", speed),
-            ("Congested segment-min", f"{traffic['congested'].sum():,}"),
+            ("Congested segment-minutes", f"{traffic['congested'].sum():,}"),
             ("Truck share", f"{traffic['truck_count'].sum() / vehicles:.1%}" if vehicles else "—"),
         )
     )
@@ -56,14 +56,30 @@ def traffic_panel(traffic):
     st.header("Vehicles by minute")
     minute_counts = traffic.groupby("minute_utc", as_index=False)["vehicle_count"].sum()
     minute_counts["local_minute"] = wall_clock_for_chart(minute_counts["minute_utc"])
+    minute_counts["bar_end"] = minute_counts["local_minute"].map(
+        lambda timestamp: timestamp.to_pydatetime() + timedelta(seconds=50)
+    )
+    minute_counts["local_label"] = minute_counts["local_minute"].dt.strftime("%d %b, %H:%M")
+    time_domain = [
+        minute_counts["local_minute"].min().value // 1_000_000,
+        minute_counts["bar_end"].max().value // 1_000_000,
+    ]
+    vehicle_domain = [0, max(1, int(minute_counts["vehicle_count"].max()))]
     chart = (
         alt.Chart(minute_counts)
-        .mark_bar(color=GREEN, size=6)
+        .mark_bar(color=GREEN)
         .encode(
-            x=alt.X("local_minute:T", title="Time (IST)", scale=alt.Scale(type="utc"), axis=alt.Axis(format="%H:%M")),
-            y=alt.Y("vehicle_count:Q", title="Vehicles", axis=alt.Axis(tickMinStep=1)),
+            x=alt.X(
+                "local_minute:T", title="Time (IST)", scale=alt.Scale(type="utc", domain=time_domain),
+                axis=alt.Axis(format="%H:%M", tickCount=6),
+            ),
+            x2="bar_end:T",
+            y=alt.Y(
+                "vehicle_count:Q", title="Vehicles", stack=None,
+                scale=alt.Scale(domain=vehicle_domain, nice=True), axis=alt.Axis(tickMinStep=1),
+            ),
             tooltip=[
-                alt.Tooltip("local_minute:T", title="Time (IST)", format="%H:%M", formatType="utc"),
+                alt.Tooltip("local_label:N", title="Time (IST)"),
                 alt.Tooltip("vehicle_count:Q", title="Vehicles", format=",d"),
             ],
         )
@@ -117,11 +133,15 @@ def quality_panel(quality):
         st.info("No records failed validation in this window.")
         return
     rejected["Reason"] = rejected["quality_reason"].str.replace("_", " ").str.capitalize()
+    reason_domain = [0, int(rejected["record_count"].max())]
     chart = (
         alt.Chart(rejected)
         .mark_bar(color=TERRACOTTA, size=16)
         .encode(
-            x=alt.X("record_count:Q", title="Records", axis=alt.Axis(tickMinStep=1)),
+            x=alt.X(
+                "record_count:Q", title="Records", stack=None,
+                scale=alt.Scale(domain=reason_domain, nice=True), axis=alt.Axis(tickMinStep=1),
+            ),
             y=alt.Y("Reason:N", title=None, sort="-x", axis=alt.Axis(labelLimit=170)),
             tooltip=[alt.Tooltip("Reason:N"), alt.Tooltip("record_count:Q", title="Records", format=",d")],
         )
@@ -132,30 +152,27 @@ def quality_panel(quality):
 
 @st.fragment(run_every="10s")
 def dashboard():
-    traffic_tab, quality_tab = st.tabs(["Traffic", "Data quality"])
-    with traffic_tab:
-        filter_row = st.container(key="traffic_filters")
-        time_col, corridor_col = filter_row.columns([1, 1])
-        window = time_col.selectbox("Time window", TIME_WINDOWS, index=1)
+    filter_row = st.container(key="traffic_filters")
+    time_col, corridor_col = filter_row.columns([1, 1])
+    window = time_col.selectbox("Time window", TIME_WINDOWS, index=1)
     now = datetime.now(timezone.utc)
     cutoff = now.replace(second=0, microsecond=0) - timedelta(minutes=TIME_WINDOWS[window] - 1)
     try:
         result = read_gold(cutoff)
     except (DeltaError, OSError, ValueError):
-        with traffic_tab:
-            st.error("Gold tables could not be read. Check the pipeline logs and Delta storage.")
+        st.error("Gold tables could not be read. Check the pipeline logs and Delta storage.")
         return
     if result is None:
-        with traffic_tab:
-            st.info("Waiting for Gold tables. Start the pipeline and producer, then allow the first batches to finish.")
+        st.info("Waiting for Gold tables. Start the pipeline and producer, then allow the first batches to finish.")
         return
 
     traffic, quality, corridors = result
-    with traffic_tab:
-        corridor = corridor_col.selectbox("Corridor", ["All corridors", *corridors])
-        if corridor != "All corridors":
-            traffic = traffic.loc[traffic["corridor"] == corridor]
+    corridor = corridor_col.selectbox("Traffic corridor", ["All corridors", *corridors])
+    if corridor != "All corridors":
+        traffic = traffic.loc[traffic["corridor"] == corridor]
 
+    traffic_tab, quality_tab = st.tabs(["Traffic", "Data quality"])
+    with traffic_tab:
         if not traffic.empty:
             latest = pd.to_datetime(traffic["latest_event_utc"], utc=True).max()
             current = (now - latest).total_seconds() < 120

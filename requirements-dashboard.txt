@@ -1,5 +1,5 @@
-streamlit==1.51.0
-altair==5.5.0
+streamlit==1.52.2
+altair==6.0.0
 deltalake==1.2.1
 pandas==2.3.3
 pyarrow==21.0.0

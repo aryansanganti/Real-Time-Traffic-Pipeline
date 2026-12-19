@@ -1,5 +1,4 @@
 :root {
-    --traffic-paper: #f6f6ed;
     --traffic-ink: #17271f;
     --traffic-muted: #4e6256;
     --traffic-rule: #aab8a6;
@@ -28,11 +27,14 @@
 }
 
 .traffic-title p,
-.traffic-status {
+.traffic-status,
+.stApp [data-testid="stCaptionContainer"] p {
     color: var(--traffic-muted);
     font-size: 0.95rem;
     margin: 0;
 }
+
+.stApp [data-testid="stCaptionContainer"] { opacity: 1; }
 
 .traffic-status {
     padding: 0.3rem 0 0.2rem;
@@ -50,6 +52,8 @@
 }
 
 .traffic-metrics > div {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     padding: 1rem 1rem 1rem 0;
 }
@@ -70,7 +74,7 @@
     color: var(--traffic-ink);
     font: 600 1.65rem/1.25 var(--traffic-numbers);
     font-variant-numeric: tabular-nums;
-    margin: 0;
+    margin: auto 0 0;
     overflow-wrap: anywhere;
 }
 

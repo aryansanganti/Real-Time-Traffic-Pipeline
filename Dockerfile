@@ -28,3 +28,12 @@ RUN printf 'print("Spark packages resolved")\n' > /tmp/resolve.py \
 COPY traffic/ traffic/
 ENTRYPOINT ["/app/traffic/spark-submit.sh"]
 CMD ["/app/traffic/pipeline.py"]
+
+FROM python-base AS dashboard
+ENV PYTHONPATH=/app
+COPY requirements-dashboard.txt .
+RUN pip install --no-cache-dir -r requirements-dashboard.txt
+COPY traffic/ traffic/
+COPY dashboard/ dashboard/
+COPY .streamlit/ .streamlit/
+CMD ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0"]

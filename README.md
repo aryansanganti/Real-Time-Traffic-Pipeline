@@ -52,3 +52,11 @@ Gold keeps additive counts and sums so BI can recompute weighted speed, occupanc
 When a late event passes Silver validation, Gold recomputes the affected minute from the committed Silver data and replaces the fact. Repeating the same batch cannot inflate totals.
 
 `fact_quality_minute` counts records by UTC broker arrival minute, quality status, and reason. It tracks ingestion separately from the traffic fact’s event-time buckets. Each ledger row contributes to exactly one quality reason. Gold writes its two facts in separate Delta transactions. If the second write fails, Spark retries the batch and both merges replace existing totals by key.
+
+## Open the dashboard
+
+```sh
+docker compose up -d --build
+```
+
+Open [Bengaluru traffic](http://127.0.0.1:8501). Choose a time window and corridor, inspect traffic and data quality, or download the filtered corridor summary. Streamlit reads the Gold Delta tables with delta-rs through a read-only volume. It aggregates speed from its additive numerator and sums vehicle counts before dividing.

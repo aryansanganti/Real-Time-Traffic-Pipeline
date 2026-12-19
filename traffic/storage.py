@@ -1,5 +1,3 @@
-from delta.tables import DeltaTable
-
 from traffic.config import LAKE_ROOT
 
 BRONZE = str(LAKE_ROOT / "bronze" / "kafka_events")
@@ -16,6 +14,8 @@ def checkpoint(stage: str) -> str:
 
 
 def ensure_table(spark, path: str, schema, *, append_only: bool = False) -> None:
+    from delta.tables import DeltaTable
+
     if not DeltaTable.isDeltaTable(spark, path):
         writer = spark.createDataFrame([], schema).write.format("delta").mode("errorifexists")
         if append_only:

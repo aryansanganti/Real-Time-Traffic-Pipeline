@@ -77,6 +77,17 @@ services:
     stop_grace_period: 45s
     restart: on-failure
 
+  dashboard:
+    build:
+      context: .
+      target: dashboard
+    environment:
+      TRAFFIC_LAKE_ROOT: /lake
+    volumes:
+      - lake:/lake:ro
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+
 volumes:
   lake:
   kafka-data:

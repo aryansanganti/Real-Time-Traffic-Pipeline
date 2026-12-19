@@ -5,6 +5,7 @@ from threading import Event
 from pyspark.sql import SparkSession
 
 from traffic.bronze import start_bronze
+from traffic.silver import start_silver
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ def main() -> None:
     queries = []
     try:
         queries.append(start_bronze(spark))
+        queries.append(start_silver(spark))
         reported = {}
         while not stopping.is_set() and not spark.streams.awaitAnyTermination(2):
             for query in queries:

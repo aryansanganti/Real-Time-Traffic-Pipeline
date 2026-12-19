@@ -32,3 +32,9 @@ docker compose logs -f pipeline
 ```
 
 Bronze keeps the original Kafka key, value, headers, timestamp, topic, partition, and offset. Spark uses an append-only Delta sink and a dedicated checkpoint. Both are stored in the Compose `lake` volume.
+
+## Clean and reconcile in Silver
+
+Silver records one decision per Kafka coordinate. `accepted` rows feed analytics. `rejected` rows are quarantined with the first failed rule. `duplicate` rows record re-published valid event IDs. Join the ledger to Bronze on topic, partition, and offset to inspect the original bytes.
+
+The validator checks the versioned JSON shape, UUID, segment, event time, counts, speed, occupancy, and weather. It permits arrival within 10 minutes of event time and timestamps up to 30 seconds ahead of Kafka broker time. The first valid occurrence processed wins. An insert-only Delta merge makes batch replay idempotent and keeps accepted rows and quarantine decisions in the same transaction.

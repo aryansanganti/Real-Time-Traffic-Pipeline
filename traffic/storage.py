@@ -15,3 +15,6 @@ def ensure_table(spark, path: str, schema, *, append_only: bool = False) -> None
         if append_only:
             writer = writer.option("delta.appendOnly", "true")
         writer.save(path)
+
+SILVER = str(LAKE_ROOT / "silver" / "event_ledger")
+KAFKA_ID = ("topic", "kafka_partition", "kafka_offset")

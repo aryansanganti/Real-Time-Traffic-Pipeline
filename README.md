@@ -2,13 +2,34 @@
 
 A local data engineering project that turns synthetic road-sensor events into analytics-ready Delta Lake tables.
 
+## Run on macOS
+
+Start Docker Desktop, then run:
+
+```sh
+docker compose up -d --build
+```
+
+Open [Bengaluru traffic](http://127.0.0.1:8501). Allow the first Spark batches to complete. View the build history with `git log --reverse --oneline`.
+
+```mermaid
+flowchart LR
+    Producer["Python simulator"] --> Kafka["Kafka · traffic.events.v1"]
+    Kafka --> Bronze["Bronze · raw Kafka records"]
+    Bronze --> Silver["Silver · event and quality ledger"]
+    Silver --> Traffic["Gold · traffic star schema"]
+    Silver --> Quality["Gold · quality fact"]
+    Traffic --> Streamlit
+    Quality --> Streamlit
+```
+
 ## Start Kafka
 
 Use Docker Desktop and Docker Compose on macOS.
 
 ```sh
 docker compose up -d kafka kafka-init
-docker compose logs kafka-init
+docker compose wait kafka-init
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka:9092 --describe --topic traffic.events.v1
 ```
@@ -31,7 +52,7 @@ docker compose up -d --build pipeline
 docker compose logs -f pipeline
 ```
 
-Bronze keeps the original Kafka key, value, headers, timestamp, topic, partition, and offset. Spark uses an append-only Delta sink and a dedicated checkpoint. Both are stored in the Compose `lake` volume.
+Bronze keeps the original Kafka key, value, headers, timestamp, topic, partition, and offset. Spark uses an append-only Delta sink and a dedicated checkpoint. Both are stored in the Compose `lake` volume. [Spark Kafka source](https://spark.apache.org/docs/4.0.1/streaming/structured-streaming-kafka-integration.html), [Delta streaming reads and writes](https://docs.delta.io/delta-streaming/).
 
 ## Clean and reconcile in Silver
 
@@ -53,13 +74,9 @@ When a late event passes Silver validation, Gold recomputes the affected minute 
 
 `fact_quality_minute` counts records by UTC broker arrival minute, quality status, and reason. It tracks ingestion separately from the traffic fact’s event-time buckets. Each ledger row contributes to exactly one quality reason. Traffic and quality each have a checkpoint and commit their facts independently. A new quality stream can backfill the ledger even when the traffic stream has already processed it.
 
-## Open the dashboard
+## Explore the dashboard
 
-```sh
-docker compose up -d --build
-```
-
-Open [Bengaluru traffic](http://127.0.0.1:8501). Choose a time window and corridor, inspect traffic and data quality, or download the filtered corridor summary. Streamlit reads the Gold Delta tables with delta-rs through a read-only volume. It aggregates speed from its additive numerator and sums vehicle counts before dividing.
+Choose a time window and corridor, inspect traffic and data quality, or download the filtered corridor summary. Streamlit reads the Gold Delta tables with delta-rs through a read-only volume. It aggregates speed from its additive numerator and sums vehicle counts before dividing.
 
 ## Run the end-to-end smoke check
 

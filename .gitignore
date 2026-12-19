@@ -4,7 +4,7 @@ __pycache__/
 .env
 .DS_Store
 .impeccable/
+.playwright-mcp/
 warehouse/
 spark-ivy/
-
 lake/

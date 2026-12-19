@@ -2,8 +2,13 @@
 .venv
 **/__pycache__
 .impeccable
+.playwright-mcp
+apps
+hive-conf
 warehouse
 spark-ivy
-.env
-
 lake
+.env
+**/node_modules
+**/.next
+**/dist

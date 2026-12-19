@@ -1,0 +1,7 @@
+.git
+.venv
+**/__pycache__
+.impeccable
+warehouse
+spark-ivy
+.env

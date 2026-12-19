@@ -62,5 +62,21 @@ services:
         condition: service_completed_successfully
     restart: on-failure
 
+  pipeline:
+    build:
+      context: .
+      target: pipeline
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      TRAFFIC_LAKE_ROOT: /lake
+    volumes:
+      - lake:/lake
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    stop_grace_period: 45s
+    restart: on-failure
+
 volumes:
+  lake:
   kafka-data:

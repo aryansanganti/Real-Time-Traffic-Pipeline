@@ -23,3 +23,12 @@ docker compose up -d --build producer
 ```
 
 The producer sends one observation per road segment every five seconds. It deliberately emits duplicates, malformed records, invalid measurements, and stale events. Set `--bad-rate 0 --duplicate-rate 0` to send only clean data. The road names are illustrative and all measurements are synthetic.
+
+## Land raw Kafka data in Bronze
+
+```sh
+docker compose up -d --build pipeline
+docker compose logs -f pipeline
+```
+
+Bronze keeps the original Kafka key, value, headers, timestamp, topic, partition, and offset. Spark uses an append-only Delta sink and a dedicated checkpoint. Both are stored in the Compose `lake` volume.

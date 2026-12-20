@@ -7,6 +7,7 @@ import time
 import pandas as pd
 from deltalake import DeltaTable
 from deltalake.exceptions import TableNotFoundError
+from pyarrow.fs import LocalFileSystem, SubTreeFileSystem
 
 from traffic.storage import BRONZE, DIM_MINUTE, DIM_SEGMENT, FACT_QUALITY, FACT_TRAFFIC, KAFKA_ID, SILVER
 
@@ -16,8 +17,16 @@ REJECTIONS = {
 }
 
 
+def read_delta(path: str) -> pd.DataFrame:
+    # The smoke stack mounts a local volume. Scan without Python filesystem callbacks.
+    filesystem = SubTreeFileSystem(path, LocalFileSystem())
+    dataset = DeltaTable(path).to_pyarrow_dataset(filesystem=filesystem)
+    table = dataset.to_table(use_threads=False)
+    return table.to_pandas(use_threads=False)
+
+
 def tables():
-    return [DeltaTable(path).to_pandas() for path in (BRONZE, SILVER, FACT_TRAFFIC, FACT_QUALITY)]
+    return [read_delta(path) for path in (BRONZE, SILVER, FACT_TRAFFIC, FACT_QUALITY)]
 
 
 def verify(phase: str) -> None:
@@ -71,8 +80,8 @@ def verify(phase: str) -> None:
     assert bool(orr["congested"]) is (not restart)
     assert pd.isna(traffic.set_index("segment_id").loc["HOS-N", "weighted_speed_kmh"])
 
-    dim_segment = DeltaTable(DIM_SEGMENT).to_pandas().set_index("segment_id", verify_integrity=True)
-    dim_minute = DeltaTable(DIM_MINUTE).to_pandas().set_index("minute_of_day_id", verify_integrity=True)
+    dim_segment = read_delta(DIM_SEGMENT).set_index("segment_id", verify_integrity=True)
+    dim_minute = read_delta(DIM_MINUTE).set_index("minute_of_day_id", verify_integrity=True)
     assert traffic["segment_id"].isin(dim_segment.index).all()
     assert traffic["minute_of_day_id"].isin(dim_minute.index).all() and len(dim_minute) == 1440
     print(f"PASS {phase}: {received} Kafka records, {statuses}, {vehicles} vehicles", flush=True)

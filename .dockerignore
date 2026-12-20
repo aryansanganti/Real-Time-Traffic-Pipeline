@@ -3,10 +3,6 @@
 **/__pycache__
 .impeccable
 .playwright-mcp
-apps
-hive-conf
-warehouse
-spark-ivy
 lake
 .env
 **/node_modules
